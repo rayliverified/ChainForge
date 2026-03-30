@@ -2,16 +2,9 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Edge, Handle, Position, useUpdateNodeInternals } from "reactflow";
 import { Badge, Text } from "@mantine/core";
 import useStore from "./store";
-import { IconSettings, IconImageInPicture } from "@tabler/icons-react";
+import { IconImageInPicture } from "@tabler/icons-react";
 import { extractTemplateVars } from "./backend/template";
 import { IMAGE_COLUMN } from "./MediaNode";
-
-const SETTINGS_ICON = (
-  <IconSettings
-    size="14px"
-    style={{ paddingTop: "2px", marginLeft: "2px", marginRight: "0px" }}
-  />
-);
 
 const IMAGE_ICON = (
   <IconImageInPicture
@@ -76,13 +69,9 @@ export default function TemplateHooks({
         // check if we are on a Media Node and if the name is 'Image'
         const is_image_var =
           name === IMAGE_COLUMN.header && nodeId.startsWith("media");
-        let badge_name = is_settings_var ? (
-          <Text display="flex" align="center">
-            {name.substring(1)} {SETTINGS_ICON}
-          </Text>
-        ) : (
-          name
-        );
+        let badge_name: React.ReactNode = is_settings_var
+          ? name.substring(1)
+          : name;
         if (is_image_var) {
           badge_name = (
             <Text display="flex" align="center">

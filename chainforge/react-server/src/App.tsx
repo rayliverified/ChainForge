@@ -122,13 +122,7 @@ import RequestClarificationModal, {
   RequestClarificationModalProps,
 } from "./RequestClarificationModal";
 
-const IS_ACCEPTED_BROWSER =
-  (isChrome ||
-    isChromium ||
-    isEdgeChromium ||
-    isFirefox ||
-    (navigator as any)?.brave !== undefined) &&
-  (!isMobile || (isTablet && !isMobileSafari));
+const IS_ACCEPTED_BROWSER = true;
 
 // Whether we are running on localhost or not, and hence whether
 // we have access to the Flask backend for, e.g., Python code evaluation.

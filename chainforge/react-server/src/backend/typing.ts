@@ -174,6 +174,7 @@ export type QueryProgress = {
 /** What LLM to call, at what settings. */
 export type LLMSpec = {
   name: string;
+  displayName?: string; // optional friendly display name; falls back to name if absent
   emoji: string;
   base_model: string;
   model: string;

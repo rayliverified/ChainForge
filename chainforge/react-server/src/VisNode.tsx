@@ -308,6 +308,7 @@ export const VisView = forwardRef<VisViewRef, VisViewProps>(
     const plotDivRef = useRef<HTMLDivElement | null>(null);
     const plotlyRef = useRef<Plot>(null);
     const [plotlySpec, setPlotlySpec] = useState<Dict[]>([]);
+    const plotlySpecRef = useRef<Dict[]>(plotlySpec);
     const [plotlyLayout, setPlotlyLayout] = useState({});
 
     // So updating the plot doesn't block the UI
@@ -1264,6 +1265,11 @@ export const VisView = forwardRef<VisViewRef, VisViewProps>(
       colorScheme,
     ]);
 
+    // Keep a ref in sync so the ResizeObserver closure always reads the latest spec.
+    useEffect(() => {
+      plotlySpecRef.current = plotlySpec;
+    }, [plotlySpec]);
+
     // Resizing the plot when div is resized:
     const setPlotDivRef = useCallback(
       (elem: HTMLDivElement) => {
@@ -1276,8 +1282,8 @@ export const VisView = forwardRef<VisViewRef, VisViewProps>(
               !plotlyRef.current ||
               // @ts-expect-error resizeHandler is a private property we access to force a redraw.
               !plotlyRef.current.resizeHandler ||
-              !plotlySpec ||
-              plotlySpec.length === 0
+              !plotlySpecRef.current ||
+              plotlySpecRef.current.length === 0
             )
               return;
             // The below calls Plotly.Plots.resize() on the specific element
@@ -1289,7 +1295,7 @@ export const VisView = forwardRef<VisViewRef, VisViewProps>(
         }
         plotDivRef.current = elem;
       },
-      [plotDivRef, plotlySpec],
+      [plotDivRef, plotlySpecRef],
     );
 
     return (
@@ -1407,7 +1413,7 @@ export const VisView = forwardRef<VisViewRef, VisViewProps>(
             ref={plotlyRef}
             data={plotlySpec}
             layout={plotlyLayout}
-            useResizeHandler={true}
+            useResizeHandler={false}
             className="plotly-vis"
             style={{
               display: plotlySpec && plotlySpec.length > 0 ? "block" : "none",

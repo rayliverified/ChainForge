@@ -145,7 +145,7 @@ export const NodeLabel: React.FC<NodeLabelProps> = ({
   return (
     <>
       <div className="node-header drag-handle">
-        {icon ? <>{icon}&nbsp;</> : <></>}
+        {icon ? <span className="node-header-icon-slot">{icon}</span> : <></>}
         <AreYouSureModal
           ref={deleteConfirmModal}
           title={deleteConfirmProps.title}
@@ -177,7 +177,6 @@ export const NodeLabel: React.FC<NodeLabelProps> = ({
           >
             &#x2715;
           </button>
-          <br />
         </div>
       </div>
     </>

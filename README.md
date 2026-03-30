@@ -142,6 +142,40 @@ For more specific details, see our [documentation](https://chainforge.ai/docs/no
 
 ---
 
+# Local Development Servers
+
+When running ChainForge from source, three servers need to be started:
+
+### 1. Flask backend (port 8000)
+
+From the repo root, with the virtualenv activated:
+
+```bash
+source .venv/Scripts/activate   # Windows (Git Bash / WSL)
+# source .venv/bin/activate     # macOS / Linux
+python -m chainforge.app serve --port 8000
+```
+
+### 2. React frontend (port 3000)
+
+```bash
+cd chainforge/react-server
+npx craco start
+```
+
+The UI will be available at [http://localhost:3000](http://localhost:3000) once compilation finishes.
+
+### 3. Dart AI server (port 9847)
+
+Used as a custom provider at `http://127.0.0.1:9847/app/callCustomProvider`.
+
+```bash
+cd ../OverlookV2/packages/standalone_agent_v2/ai_server
+dart run bin/ai_server.dart
+```
+
+---
+
 # Development
 
 ChainForge was created by [Ian Arawjo](http://ianarawjo.com/index.html), a postdoctoral scholar in Harvard HCI's [Glassman Lab](http://glassmanlab.seas.harvard.edu/) with support from the Harvard HCI community. Collaborators include PhD students [Priyan Vaithilingam](https://priyan.info) and [Chelse Swoopes](https://seas.harvard.edu/person/chelse-swoopes), Harvard undergraduate [Sean Yang](https://shawsean.com), and faculty members [Elena Glassman](http://glassmanlab.seas.harvard.edu/glassman.html) and [Martin Wattenberg](https://www.bewitched.com/about.html). Additional collaborators include UC Berkeley PhD student Shreya Shankar and Université de Montréal undergraduate Cassandre Hamel.

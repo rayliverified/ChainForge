@@ -39,6 +39,57 @@ const AIFeaturesLLMs = [
       label: "Claude 3 Sonnet",
     },
   },
+  // Dart ai_server providers — route through the custom provider pipeline.
+  // Requires DartServer_URL (http://127.0.0.1:9847) set in Settings → API Keys.
+  {
+    provider: "OpenAI (Auth)",
+    small: {
+      value: "__custom/dart_openai/gpt-5.3-codex",
+      label: "GPT-5.3 Codex (Auth)",
+    },
+    large: {
+      value: "__custom/dart_openai/gpt-5.3-codex-spark",
+      label: "GPT-5.3 Codex Spark (Auth)",
+    },
+  },
+  {
+    provider: "OpenAI (CLI)",
+    small: {
+      value: "__custom/dart_codex_cli/codex",
+      label: "Codex CLI",
+    },
+    large: {
+      value: "__custom/dart_codex_cli/spark",
+      label: "Codex Spark CLI",
+    },
+  },
+  {
+    provider: "Anthropic (Auth)",
+    small: {
+      value: "__custom/dart_claude/claude-haiku-4-5",
+      label: "Claude Haiku (Auth)",
+    },
+    large: {
+      value: "__custom/dart_claude/claude-sonnet-4-6",
+      label: "Claude Sonnet (Auth)",
+    },
+  },
+  {
+    provider: "Anthropic (CLI)",
+    small: {
+      value: "__custom/dart_claude_cli/haiku",
+      label: "Claude CLI (haiku)",
+    },
+    large: {
+      value: "__custom/dart_claude_cli/sonnet",
+      label: "Claude CLI (sonnet)",
+    },
+  },
+  {
+    provider: "Cursor (CLI)",
+    small: { value: "__custom/dart_cursor_cli/auto", label: "Cursor Agent" },
+    large: { value: "__custom/dart_cursor_cli/auto", label: "Cursor Agent" },
+  },
 ];
 
 export function getAIFeaturesModelProviders() {
@@ -62,6 +113,9 @@ export function getAIFeaturesModels(provider: string): {
  */
 function compileTextFromMdAST(md: Dict): string {
   if (md?.type === "text") return md.value ?? "";
+  // Preserve inline code (backtick spans) and fenced code blocks as-is
+  else if (md?.type === "inlineCode") return `\`${md.value ?? ""}\``;
+  else if (md?.type === "code") return md.value ?? "";
   else if (md?.children?.length > 0)
     return md.children.map(compileTextFromMdAST).join("\n");
   return "";

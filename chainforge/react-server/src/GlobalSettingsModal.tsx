@@ -36,7 +36,10 @@ import {
 import { Dropzone, FileWithPath } from "@mantine/dropzone";
 import useStore, { initLLMProviderMenu } from "./store";
 import { APP_IS_RUNNING_LOCALLY } from "./backend/utils";
-import { setCustomProviders } from "./ModelSettingSchemas";
+import {
+  setCustomProviders,
+  registerDartProviders,
+} from "./ModelSettingSchemas";
 import { getAIFeaturesModelProviders } from "./backend/ai";
 import {
   CustomLLMProviderSpec,
@@ -74,6 +77,26 @@ const IS_RUNNING_LOCALLY = APP_IS_RUNNING_LOCALLY();
 
 // To only let us call the backend to load custom providers once upon initalization
 let LOADED_CUSTOM_PROVIDERS = false;
+
+/**
+ * Apply a Dart AI server URL: expose it at runtime via window.__CF_CUSTOM_PROVIDER_HTTP_URL
+ * and register dart_claude / dart_gemini / dart_openai in the model picker.
+ * Passing an empty string un-registers the override (env var still works if set).
+ */
+const applyDartServerUrl = (rawUrl: string) => {
+  const url = rawUrl.trim();
+  const w = window as Window & { __CF_CUSTOM_PROVIDER_HTTP_URL?: string };
+  if (url) {
+    // Normalise: append the endpoint path if not already present
+    const endpoint = url.endsWith("/app/callCustomProvider")
+      ? url
+      : url.replace(/\/$/, "") + "/app/callCustomProvider";
+    w.__CF_CUSTOM_PROVIDER_HTTP_URL = endpoint;
+    registerDartProviders();
+  } else {
+    delete w.__CF_CUSTOM_PROVIDER_HTTP_URL;
+  }
+};
 
 // Read a file as text and pass the text to a cb (callback) function
 const read_file = (
@@ -198,6 +221,7 @@ const GlobalSettingsModal = forwardRef<GlobalSettingsModalRef, object>(
         AlephAlpha: "",
         AlephAlpha_BaseURL: "",
         Ollama_BaseURL: "",
+        DartServer_URL: "",
         AWS_Access_Key_ID: "",
         AWS_Secret_Access_Key: "",
         AWS_Session_Token: "",
@@ -219,6 +243,11 @@ const GlobalSettingsModal = forwardRef<GlobalSettingsModalRef, object>(
       aiSupport: true,
       imageCompression: true,
     });
+
+    const setAPIKeys = useStore((state) => state.setAPIKeys);
+    const setAIFeaturesProvider = useStore(
+      (state) => state.setAIFeaturesProvider,
+    );
 
     // Fetch the global settings from the backend
     const loadSettingsFromBackend = useCallback(() => {
@@ -246,6 +275,15 @@ const GlobalSettingsModal = forwardRef<GlobalSettingsModalRef, object>(
           // Set any API keys that were custom set in the global settings form,
           // overriding the default ones (including environment variables).
           setAPIKeys(backendSettings as Dict<string>);
+
+          // Restore the AI features provider selection from saved settings.
+          if (backendSettings.aiFeaturesProvider)
+            setAIFeaturesProvider(backendSettings.aiFeaturesProvider as string);
+
+          // If a Dart server URL was saved, activate it now.
+          if (backendSettings.DartServer_URL) {
+            applyDartServerUrl(backendSettings.DartServer_URL as string);
+          }
 
           console.log("Loaded global settings from backend.");
 
@@ -307,7 +345,7 @@ const GlobalSettingsModal = forwardRef<GlobalSettingsModalRef, object>(
               console.error("Error trying to fetch Ollama models", error);
             });
         });
-    }, [form, settings]);
+    }, [form, settings, setAIFeaturesProvider]);
 
     // Save the global settings to the backend
     const saveGlobalSettingsToBackend = useCallback(
@@ -330,34 +368,27 @@ const GlobalSettingsModal = forwardRef<GlobalSettingsModalRef, object>(
     );
     const handleChangeSetting = useCallback(
       (key: string, value: JSONCompatible) => {
-        setSettings((prev) => {
-          const updated = { ...prev, [key]: value };
+        const updated = { ...settings, [key]: value };
+        setSettings(updated);
 
-          if (IS_RUNNING_LOCALLY) {
-            // Synchronize the settings to the backend
-            saveGlobalSettingsToBackend({
-              ...form.values,
-              ...updated,
-            });
-          }
+        if (IS_RUNNING_LOCALLY) {
+          // Synchronize the settings to the backend
+          saveGlobalSettingsToBackend({
+            ...form.values,
+            ...updated,
+          });
+        }
 
-          // Store the non-form settings in the Zustand store global state,
-          // so other components can access them and immediately react to the change.
-          setGlobalSettingsInZustandStore(updated);
-
-          return updated;
-        });
+        // Store the non-form settings in the Zustand store global state,
+        // so other components can access them and immediately react to the change.
+        setGlobalSettingsInZustandStore(updated);
       },
-      [form],
+      [form, settings],
     );
 
     const [opened, { open, close }] = useDisclosure(false);
-    const setAPIKeys = useStore((state) => state.setAPIKeys);
     const AvailableLLMs = useStore((state) => state.AvailableLLMs);
     const aiFeaturesProvider = useStore((state) => state.aiFeaturesProvider);
-    const setAIFeaturesProvider = useStore(
-      (state) => state.setAIFeaturesProvider,
-    );
     const setAvailableLLMs = useStore((state) => state.setAvailableLLMs);
     const setFavorites = useStore((state) => state.setFavorites);
     const nodes = useStore((state) => state.nodes);
@@ -444,6 +475,9 @@ const GlobalSettingsModal = forwardRef<GlobalSettingsModalRef, object>(
     const onSubmit = (values: Dict<string>) => {
       // Override existing API keys with any new ones
       setAPIKeys(values);
+
+      // Apply the Dart server URL (registers providers + sets window var)
+      applyDartServerUrl(values.DartServer_URL ?? "");
 
       // Save the settings to the backend
       if (IS_RUNNING_LOCALLY) {
@@ -581,6 +615,29 @@ const GlobalSettingsModal = forwardRef<GlobalSettingsModalRef, object>(
 
                 <Divider
                   my="xs"
+                  label="Dart AI Server"
+                  labelPosition="center"
+                />
+                <TextInput
+                  label="Dart AI Server URL"
+                  description={
+                    <span>
+                      URL of your local Dart AI server (e.g.{" "}
+                      <code>http://127.0.0.1:9847</code>). When set,{" "}
+                      <b>dart_claude</b>, <b>dart_gemini</b>, and{" "}
+                      <b>dart_openai</b> providers become available in the model
+                      picker. The server must be started with the relevant API
+                      key env vars (<code>ANTHROPIC_API_KEY</code>,{" "}
+                      <code>GOOGLE_API_KEY</code>, <code>OPENAI_API_KEY</code>).
+                    </span>
+                  }
+                  placeholder="http://127.0.0.1:9847"
+                  {...form.getInputProps("DartServer_URL")}
+                />
+                <br />
+
+                <Divider
+                  my="xs"
                   label="Amazon Web Services"
                   labelPosition="center"
                 />
@@ -705,13 +762,17 @@ const GlobalSettingsModal = forwardRef<GlobalSettingsModalRef, object>(
                   />
                   <Select
                     label="LLM Provider"
-                    description="The LLM provider to use for generative AI features. Currently only supports OpenAI and Bedrock (Anthropic). OpenAI will query gpt-4o and gpt-4 models. Bedrock will query Claude-3 models. You must have set the relevant API keys to use the provider."
+                    description="The LLM provider to use for generative AI features. OpenAI queries gpt-4o/gpt-4o-mini. Bedrock queries Claude-3 models (requires AWS credentials). Dart routes through your local Dart AI server (requires Dart AI Server URL to be set above)."
                     dropdownPosition="bottom"
                     withinPortal
                     defaultValue={getAIFeaturesModelProviders()[0]}
                     data={getAIFeaturesModelProviders()}
                     value={aiFeaturesProvider}
-                    onChange={setAIFeaturesProvider}
+                    onChange={(val) => {
+                      if (!val) return;
+                      setAIFeaturesProvider(val);
+                      handleChangeSetting("aiFeaturesProvider", val);
+                    }}
                   ></Select>
                 </Group>
               ) : (

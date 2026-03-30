@@ -70,6 +70,25 @@ export const FLASK_BASE_URL =
     ? "/"
     : "http://localhost:8000/";
 
+/**
+ * Optional full URL for custom LLM providers when you do not use Flask.
+ * POST body matches Flask `callCustomProvider`: `{ name: string, params: Dict }`.
+ * Success: `{ response: string | Dict }`. Error: `{ error: string }`.
+ *
+ * Set at build time: `REACT_APP_CUSTOM_PROVIDER_HTTP_URL`.
+ * Or at runtime: `window.__CF_CUSTOM_PROVIDER_HTTP_URL` (e.g. Dart/shelf server on localhost).
+ */
+function getCustomProviderHttpEndpoint(): string | undefined {
+  try {
+    const w = window as Window & { __CF_CUSTOM_PROVIDER_HTTP_URL?: string };
+    if (w.__CF_CUSTOM_PROVIDER_HTTP_URL?.trim())
+      return w.__CF_CUSTOM_PROVIDER_HTTP_URL.trim();
+  } catch {
+    /* no window */
+  }
+  return get_environ("REACT_APP_CUSTOM_PROVIDER_HTTP_URL");
+}
+
 export async function call_flask_backend(
   route: string,
   params: Dict | string,
@@ -78,7 +97,6 @@ export async function call_flask_backend(
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      "Access-Control-Allow-Origin": "*",
     },
     body: JSON.stringify(params),
   }).then(function (res) {
@@ -1657,22 +1675,65 @@ async function call_custom_provider(
     // Abort if the user canceled
     if (should_cancel && should_cancel()) throw new UserForcedPrematureExit();
 
-    // Collect response from the custom provider
-    const { response, error } = await call_flask_backend("callCustomProvider", {
-      name: provider_name,
-      params: {
-        prompt,
-        model: submodel_name,
-        temperature,
-        images: base64_images,
-        ...params,
-      },
-    });
+    // Collect response from the custom provider: Flask (default) or HTTP (e.g. Dart server)
+    const httpUrl = getCustomProviderHttpEndpoint();
+    let response: Dict | string | undefined;
+    let error: string | undefined;
 
-    // Fail if an error is encountered
-    if (error !== undefined || response === undefined) throw new Error(error);
+    if (httpUrl) {
+      // Extract system message from chat_history so Dart server can use it as a system prompt.
+      // The Dart server expects params.system (string), not params.chat_history (array).
+      const chatHistory = params?.chat_history as
+        | Array<{ role: string; content: string }>
+        | undefined;
+      const systemMsg = chatHistory?.find((m) => m.role === "system");
 
-    responses.push(response);
+      // Build the params to send. Spread model settings first so that
+      // the explicit fields (prompt, model, temperature, images, system)
+      // always take precedence and cannot be overridden by stale settings.
+      // Also strip UI-only keys that the server does not need.
+      const { shortname: _, chat_history: __, ...forwardParams } = params ?? {};
+
+      const res = await fetch(httpUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          name: provider_name,
+          params: {
+            ...forwardParams,
+            prompt,
+            model: submodel_name,
+            temperature,
+            images: base64_images,
+            ...(systemMsg ? { system: systemMsg.content } : {}),
+          },
+        }),
+      });
+      const json = (await res.json()) as Dict;
+      error = json.error as string | undefined;
+      response = json.response as Dict | string | undefined;
+    } else {
+      const out = await call_flask_backend("callCustomProvider", {
+        name: provider_name,
+        params: {
+          prompt,
+          model: submodel_name,
+          temperature,
+          images: base64_images,
+          ...params,
+        },
+      });
+      error = out.error as string | undefined;
+      response = out.response as Dict | string | undefined;
+    }
+
+    // Fail if an error is encountered or response is missing/null
+    if (error !== undefined || response === undefined || response === null)
+      throw new Error(error ?? "Custom provider returned no response content.");
+
+    responses.push(response as Dict);
   }
   return [query, responses];
 }

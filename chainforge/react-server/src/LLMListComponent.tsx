@@ -23,7 +23,7 @@ import { StrictModeDroppable } from "./StrictModeDroppable";
 import ModelSettingsModal, {
   ModelSettingsModalRef,
 } from "./ModelSettingsModal";
-import { getDefaultModelSettings } from "./ModelSettingSchemas";
+import { getDefaultModelSettings, ModelSettings } from "./ModelSettingSchemas";
 import useStore, { initLLMProviders, initLLMProviderMenu } from "./store";
 import { Dict, JSONCompatible, LLMGroup, LLMSpec } from "./backend/typing";
 import { ContextMenuItemOptions } from "mantine-contextmenu/dist/types";
@@ -118,8 +118,9 @@ export function LLMList({
             if ("model" in formData) {
               // Update the name of the specific model to call
               if (item.base_model.startsWith("__custom"))
-                // Custom models must always have their base name, to avoid name collisions
-                updated_item.model = item.base_model + "/" + formData.model;
+                // Custom models must always have their base name, to avoid name collisions.
+                // base_model already ends with "/" so we concatenate directly.
+                updated_item.model = item.base_model + formData.model;
               else if (item.base_model === "together")
                 updated_item.model = ("together/" + formData.model) as string;
               else updated_item.model = formData.model as string;
@@ -381,7 +382,12 @@ export const LLMListContainer = forwardRef<
       // Together models have a substring "together/" that we need to strip:
       if (item.base_model === "together")
         item.formData.model = item.model.substring(9);
-      else item.formData.model = item.model;
+      else if (item.base_model.startsWith("__custom")) {
+        // Custom models: store just the submodel name, not the full path
+        const lastSlash = item.model.lastIndexOf("/");
+        item.formData.model =
+          lastSlash >= 0 ? item.model.substring(lastSlash + 1) : item.model;
+      } else item.formData.model = item.model;
 
       // Ollama models use a different format for the model name, that we need to carry over:
       if (item.base_model === "ollama") {
@@ -476,11 +482,30 @@ export const LLMListContainer = forwardRef<
       if (initModels.has(item.base_model)) {
         continue;
       }
-      res.push({
-        key: item.base_model,
-        title: `${item.emoji} ${item.name}`,
-        onClick: () => handleSelectModel(item),
-      });
+      const modelEnum = ModelSettings[item.base_model]?.schema?.properties
+        ?.model?.enum as string[] | undefined;
+      if (modelEnum && modelEnum.length > 1) {
+        res.push({
+          key: item.base_model,
+          title: `${item.emoji} ${item.displayName ?? item.name}`,
+          items: modelEnum.map((m) => ({
+            key: `${item.base_model}${m}`,
+            title: m,
+            onClick: () =>
+              handleSelectModel({
+                ...item,
+                model: `${item.base_model}${m}`,
+                name: m,
+              }),
+          })),
+        });
+      } else {
+        res.push({
+          key: item.base_model,
+          title: `${item.emoji} ${item.displayName ?? item.name}`,
+          onClick: () => handleSelectModel(item),
+        });
+      }
     }
     return res;
   }, [

@@ -167,10 +167,27 @@ export function AIPopover({
         </Alert>
       );
     } else if (
-      apiKeys &&
-      aiFeaturesProvider.toLowerCase().includes("openai") &&
-      !apiKeys.OpenAI
+      getAIFeaturesModels(aiFeaturesProvider).small.startsWith(
+        "__custom/dart_",
+      ) &&
+      !(window as Window & { __CF_CUSTOM_PROVIDER_HTTP_URL?: string })
+        .__CF_CUSTOM_PROVIDER_HTTP_URL
     ) {
+      return (
+        <Alert
+          variant="light"
+          color="grape"
+          title="Dart server URL not set"
+          mt="xs"
+          maw={200}
+          fz="xs"
+          icon={<IconAlertCircle />}
+        >
+          Set your Dart AI server URL (e.g. http://127.0.0.1:9847) in Settings →
+          API Keys → Dart AI Server URL.
+        </Alert>
+      );
+    } else if (apiKeys && aiFeaturesProvider === "OpenAI" && !apiKeys.OpenAI) {
       return (
         <Alert
           variant="light"
@@ -187,7 +204,7 @@ export function AIPopover({
       );
     } else if (
       apiKeys &&
-      aiFeaturesProvider.toLowerCase().includes("bedrock") &&
+      aiFeaturesProvider === "Bedrock" &&
       !(
         apiKeys.AWS_Access_Key_ID &&
         apiKeys.AWS_Secret_Access_Key &&

@@ -2626,11 +2626,13 @@ export const setCustomProvider = (
   models?: string[],
   rate_limit?: number | string,
   settings_schema?: CustomLLMProviderSpec["settings_schema"],
+  displayName?: string,
 ) => {
   if (typeof emoji === "string" && (emoji.length === 0 || emoji.length > 2))
     throw new Error(`Emoji for a custom provider must have a character.`);
 
   const new_provider: Dict<JSONCompatible> = { name };
+  if (displayName) new_provider.displayName = displayName;
   new_provider.emoji = emoji || "✨";
 
   // Each LLM *model* must have a unique name. To avoid name collisions, for custom providers,
@@ -2730,6 +2732,132 @@ export const setCustomProviders = (providers: CustomLLMProviderSpec[]) => {
       p.rate_limit,
       p.settings_schema,
     );
+};
+
+/** Dart AI server provider definitions. */
+const DART_PROVIDERS: Parameters<typeof setCustomProvider>[] = [
+  [
+    "dart_claude",
+    "🎯",
+    ["claude-opus-4-6", "claude-sonnet-4-6", "claude-haiku-4-5-20251001"],
+    500,
+    {
+      settings: {
+        temperature: {
+          type: "number",
+          title: "temperature",
+          description:
+            "Amount of randomness. 0 = deterministic, 1 = max creativity.",
+          default: 1.0,
+          minimum: 0,
+          maximum: 1.0,
+          multipleOf: 0.01,
+        },
+        max_tokens: {
+          type: "integer",
+          title: "max_tokens",
+          description: "Maximum number of tokens to generate.",
+          default: 4096,
+          minimum: 1,
+        },
+        system: {
+          type: "string",
+          title: "system",
+          description: "Optional system prompt.",
+          default: "",
+          allow_empty_str: true,
+        },
+      },
+      ui: {},
+    },
+    "Anthropic (Auth)",
+  ],
+  [
+    "dart_openai",
+    "🔷",
+    ["gpt-5.3-codex", "gpt-5.3-codex-spark", "gpt-5.4"],
+    500,
+    {
+      settings: {
+        system: {
+          type: "string",
+          title: "system",
+          description: "Optional system message.",
+          default: "",
+          allow_empty_str: true,
+        },
+      },
+      ui: {},
+    },
+    "OpenAI (Auth)",
+  ],
+  [
+    "dart_claude_cli",
+    "🤖",
+    ["sonnet", "haiku", "opus"],
+    500,
+    {
+      settings: {
+        system: {
+          type: "string",
+          title: "system",
+          description: "Optional system prompt.",
+          default: "",
+          allow_empty_str: true,
+        },
+      },
+      ui: {},
+    },
+    "Anthropic (CLI)",
+  ],
+  [
+    "dart_codex_cli",
+    "💻",
+    ["codex", "spark"],
+    500,
+    {
+      settings: {
+        system: {
+          type: "string",
+          title: "system",
+          description: "Optional system prompt.",
+          default: "",
+          allow_empty_str: true,
+        },
+      },
+      ui: {},
+    },
+    "OpenAI (CLI)",
+  ],
+  [
+    "dart_cursor_cli",
+    "🖱",
+    ["auto"],
+    500,
+    {
+      settings: {
+        system: {
+          type: "string",
+          title: "system",
+          description: "Optional system prompt.",
+          default: "",
+          allow_empty_str: true,
+        },
+      },
+      ui: {},
+    },
+    "Cursor (CLI)",
+  ],
+];
+
+/**
+ * Register the built-in Dart AI server providers.
+ * Call this once the Dart server URL is configured so providers appear in the model picker.
+ */
+export const registerDartProviders = () => {
+  for (const args of DART_PROVIDERS) {
+    setCustomProvider(...args);
+  }
 };
 
 export const getTemperatureSpecForModel = (modelName: string) => {
